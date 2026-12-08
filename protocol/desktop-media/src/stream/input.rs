@@ -499,6 +499,7 @@ impl Streaming {
                                 area,
                                 safe_pt,
                                 density_val.clamp(1.0, 4.0),
+                                self.settings.video_scaling,
                                 self.settings.safe_area_fit,
                                 self.settings.picture_position_x,
                                 self.settings.picture_position_y,
