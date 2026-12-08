@@ -141,6 +141,7 @@ impl Streaming {
                 (w, h),
                 safe_insets,
                 density,
+                self.settings.video_scaling,
                 self.settings.safe_area_fit && cfg!(target_os = "ios"),
                 self.settings.picture_position_x,
                 self.settings.picture_position_y,
