@@ -80,14 +80,14 @@ impl SafeInsets {
     }
 }
 
-/// Applies mobile Safe-Area fit, manual Picture Position offsets (`nightjar_policy::safe_area`),
-/// and Pinch-to-Zoom + Pan to a rendered video destination rectangle in render pixels.
+/// Applies mobile Safe-Area fit for Fit/1:1, manual Picture Position offsets, and Pinch-to-Zoom + Pan in render pixels.
 #[allow(clippy::too_many_arguments)]
 pub fn adjust_video_rect(
     dst: SDL_FRect,
     output_px: (i32, i32),
     safe_insets_pt: SafeInsets,
     pixel_density: f32,
+    scaling: crate::config::VideoScaling,
     safe_area_fit: bool,
     pic_x_permille: i32,
     pic_y_permille: i32,
@@ -101,7 +101,12 @@ pub fn adjust_video_rect(
     let density = pixel_density.clamp(1.0, 4.0);
 
     // 1. Safe-area fit: shrink aspect-preserving rect inside cutout/rounded-corner margins.
-    if safe_area_fit {
+    if safe_area_fit
+        && matches!(
+            scaling,
+            crate::config::VideoScaling::Fit | crate::config::VideoScaling::Native
+        )
+    {
         let sl = (safe_insets_pt.left * density).max(0.0);
         let sr = (safe_insets_pt.right * density).max(0.0);
         let st = (safe_insets_pt.top * density).max(0.0);
@@ -690,12 +695,70 @@ mod tests {
             left: 59.0,
             right: 59.0,
         };
-        let fitted = adjust_video_rect(base, (2532, 1170), safe, 3.0, true, 0, 0, 1.0, 0.0, 0.0);
+        let fitted = adjust_video_rect(
+            base,
+            (2532, 1170),
+            safe,
+            3.0,
+            crate::config::VideoScaling::Fit,
+            true,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0,
+        );
         assert!(fitted.x >= 59.0 * 3.0 - 0.5);
         assert!(fitted.w <= 2532.0 - 118.0 * 3.0 + 1.0);
 
-        let zoomed = adjust_video_rect(base, (2532, 1170), SafeInsets::default(), 3.0, false, 0, 0, 2.0, 0.0, 0.0);
+        let zoomed = adjust_video_rect(
+            base,
+            (2532, 1170),
+            SafeInsets::default(),
+            3.0,
+            crate::config::VideoScaling::Stretch,
+            false,
+            0,
+            0,
+            2.0,
+            0.0,
+            0.0,
+        );
         assert!((zoomed.w - base.w * 2.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn safe_area_does_not_add_bars_to_fill_or_stretch() {
+        use crate::config::VideoScaling;
+
+        let area = (2532, 1170);
+        let safe = SafeInsets {
+            top: 0.0,
+            bottom: 21.0,
+            left: 59.0,
+            right: 59.0,
+        };
+        for scaling in [VideoScaling::Fill, VideoScaling::Stretch] {
+            let base = crate::stream::present::viewport((1920, 1080), area, scaling, false);
+            let adjusted = adjust_video_rect(
+                base,
+                area,
+                safe,
+                3.0,
+                scaling,
+                true,
+                0,
+                0,
+                1.0,
+                0.0,
+                0.0,
+            );
+            assert_eq!(
+                [adjusted.x, adjusted.y, adjusted.w, adjusted.h],
+                [base.x, base.y, base.w, base.h],
+                "{scaling:?} must still fill the display"
+            );
+        }
     }
 
     #[test]
