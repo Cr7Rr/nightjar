@@ -1,8 +1,7 @@
 name: iOS IPA
 
-# Fast path for a sideloadable device build: one arm64 job, no Simulator
-# build and no Simulator smoke test. The full gate (device + Simulator)
-# stays in ios.yml.
+# Fast path for a sideloadable device build: one job, no Simulator build and
+# no Simulator smoke test. The full gate (device + Simulator) stays in ios.yml.
 
 on:
   pull_request:
@@ -16,12 +15,11 @@ permissions:
 
 jobs:
   ipa:
-    name: Device .ipa on macos-15
-    runs-on: macos-15
-    timeout-minutes: 45
+    name: Device .ipa on macos-15-intel
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     env:
       IPHONEOS_DEPLOYMENT_TARGET: '16.0'
-      RUSTUP_TOOLCHAIN: stable
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
     defaults:
@@ -31,10 +29,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install build tools
+      - name: Use the runner's Rust and add the iOS target
+        timeout-minutes: 20
         run: |
           brew install cmake meson ninja pkg-config
-          rustup toolchain install stable --profile minimal --no-self-update
+          rustc -vV
           rustup target add aarch64-apple-ios
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
@@ -44,7 +43,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: protocol/target/ios-native/*/prefix
-          key: ios-media-device-arm64-${{ hashFiles('protocol/desktop-media/ios-deps.sh', 'protocol/desktop-media/ffmpeg-patches/macos/*.patch', 'protocol/vendor/sdl3-src/patches/metal-command-queue.patch') }}
+          key: ios-media-device-x86_64-${{ hashFiles('protocol/desktop-media/ios-deps.sh', 'protocol/desktop-media/ffmpeg-patches/macos/*.patch', 'protocol/vendor/sdl3-src/patches/metal-command-queue.patch') }}
       - name: Build and verify device .ipa
         run: |
           python3 desktop/package-ios.py --ipa
